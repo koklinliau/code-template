@@ -246,7 +246,7 @@ public static function permissionTree(int $roleId): array
 
 - `sku_key`：维度表（如「杯型」「温度」「甜度」）。
 - `sku_value`：值表（属于某个维度，如「杯型」下的「大杯」「中杯」）。
-- `product_sku` 组合父表 + `product_sku_detail` 组合明细子表：父表代表一个 SKU 组合，明细表一行记录该组合在某个维度上选中的一个值，列是 `parent_id` + `sku_key_id` + `sku_value_id`，唯一约束 `(parent_id, sku_key_id)` 保证同一组合同一维度只能选一个值。
+- `product_sku` 组合父表 + `product_sku_detail` 组合明细子表：父表代表一个 SKU 组合，明细表一行记录该组合在某个维度上选中的一个值，列是 `parent_id` + `sku_key_id` + `sku_value_id`，唯一约束 `(shop_id, parent_id, sku_key_id)` 保证同一组合同一维度只能选一个值。
 
 简化 DDL（可直接照抄，具体业务字段按模块增补）：
 
@@ -308,7 +308,7 @@ CREATE TABLE `product_sku_detail` (
   `update_time` DATETIME(4) NOT NULL,
   `remove_time` DATETIME(4) DEFAULT NULL,
   PRIMARY KEY (`id`),
-  UNIQUE KEY `uk_parent_key` (`parent_id`, `sku_key_id`),
+  UNIQUE KEY `uk_parent_key` (`shop_id`, `parent_id`, `sku_key_id`),
   KEY `idx_shop_parent` (`shop_id`, `parent_id`),
   KEY `idx_sku_key_id` (`sku_key_id`),
   KEY `idx_sku_value_id` (`sku_value_id`),
@@ -510,7 +510,7 @@ class ProductSkuService extends BaseBusiness
             ]);
             $parentId = (int)$parent->getData('id');
 
-            // 3. 明细子表：唯一键 (parent_id, sku_key_id) 与软删会冲突，
+            // 3. 明细子表：唯一键 (shop_id, parent_id, sku_key_id) 与软删会冲突，
             //    所以重写明细时在事务内物理删除旧行，再逐行插入新行
             Db::name('product_sku_detail')
                 ->where('shop_id', $this->shopId)
@@ -576,7 +576,7 @@ class ProductSkuService extends BaseBusiness
 
 要点：
 
-- 一个组合的每个维度在 `product_sku_detail` 里是一行；唯一约束 `uk_parent_key (parent_id, sku_key_id)` 由数据库兜底防同一组合同维度重复，业务层还要先校验 `sku_value.sku_key_id` 与传入维度一致。
+- 一个组合的每个维度在 `product_sku_detail` 里是一行；唯一约束 `uk_parent_key (shop_id, parent_id, sku_key_id)` 由数据库兜底防同一组合同维度重复，业务层还要先校验 `sku_value.sku_key_id` 与传入维度一致。
 - 重写明细用物理删除旧行再插入，不用 `remove_time` 软删明细（软删会和唯一约束冲突）；父表 `product_sku` 仍按样板规范用 `remove_time` 软删。
 - 读组合只查子表按 id 映射，不做 `GROUP_CONCAT` / `SUBSTRING_INDEX` / `FIND_IN_SET` 之类的字符串拆分。
 
@@ -600,7 +600,7 @@ class ProductSkuService extends BaseBusiness
 - **静态检查规则 B10**：`app/` 下不得出现用 `max('id')` / `MAX(id)` 取新 id 的写法（如 `->max('id') + 1`），新 id 一律走自增主键或数据库生成，不照抄 orderbook 旧模型里的 `max(id)`。
 - **静态检查规则 B04**：业务校验失败抛错时第二个参数必须是 `config('status.xxx')`，不写死状态码数字。
 - **静态检查规则 B09**：`app/` 下不得出现 `CREATE TABLE`，建表只放 `sql_version/`。
-- **人工复审项**：SKU 组合子表是否真的存在唯一约束 `(parent_id, sku_key_id)`（计划里的静态规则 B08 只检查通用 DDL 约束，不专门校验这条唯一键）；业务层保存组合是否在事务内写父表 + 明细子表；是否逐对校验 `sku_value` 属于对应 `sku_key_id` 且属于当前店铺；是否用子表行存组合而不是拼字符串当 key（对照反面样例 `KindDetail.php`）；读取组合是否按 `parent_id` 查子表而不是解析字符串；重写明细是否避免软删与唯一键冲突。
+- **人工复审项**：SKU 组合子表是否真的存在唯一约束 `(shop_id, parent_id, sku_key_id)`（计划里的静态规则 B08 只检查通用 DDL 约束，不专门校验这条唯一键）；业务层保存组合是否在事务内写父表 + 明细子表；是否逐对校验 `sku_value` 属于对应 `sku_key_id` 且属于当前店铺；是否用子表行存组合而不是拼字符串当 key（对照反面样例 `KindDetail.php`）；读取组合是否按 `parent_id` 查子表而不是解析字符串；重写明细是否避免软删与唯一键冲突。
 
 ---
 
@@ -611,6 +611,6 @@ class ProductSkuService extends BaseBusiness
 | 权限 DDL | B08（表名/时间列/软删/索引/权限码非 `char(1)`）、B09（不在 app 里建表） | 确认唯一约束 `(role_id, permission_code)` 真的存在 |
 | 权限模型 | B06（`permission` 有 `type` 列须有 `getTypeAttr` / `setTypeAttr`） | — |
 | 权限判断 | B04（拒绝抛错用 `config('status.xxx')`） | 统一入口 `checkPermission(int $roleId, string $code): bool`；不写死 `$roleId === 1`；菜单按 `parent_code` 组树；缓存失效 |
-| SKU DDL | B08（表名/时间列/金额列类型/索引）、B09 | 子表唯一约束 `(parent_id, sku_key_id)` |
+| SKU DDL | B08（表名/时间列/金额列类型/索引）、B09 | 子表唯一约束 `(shop_id, parent_id, sku_key_id)` |
 | SKU 模型 | B06（`product_sku.status` 须有 `getStatusAttr` / `setStatusAttr`） | — |
 | SKU 业务 | B04、B10（不用 `max('id')` 取新 id） | 事务内写父表+子表；不拼字符串当 key；逐对校验维度与值归属；读取按子表查询 |

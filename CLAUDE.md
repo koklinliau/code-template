@@ -7,7 +7,7 @@
 ## 目录
 
 - `backend-webman/`：PHP webman + think-orm 后端样板，含公共层、示范模块 `notice` / `ticket`、SQLite 纯逻辑测试、`sql_version/` DDL、`docs/DB_SCHEMA-*.md`、`README.md`（写法规范与反面例子）。写后端代码前先读 `backend-webman/README.md`。
-- `checks/`：后端/前端规范检查脚本、反面样例、`checks/REVIEW_CHECKLIST.md`（规则 ID 与人工复审项）。（`checks/` 由后续任务落地，落地后生效）根 README 由后续任务补全后以其为准。
+- `checks/`：后端/前端规范检查脚本、反面样例、`checks/REVIEW_CHECKLIST.md`（规则 ID 与人工复审项）。根 README 有完整目录说明与用法。
 
 ## 改样板代码后的必跑命令
 
@@ -17,18 +17,18 @@
 # 1. 后端样板测试（在 backend-webman 下跑；必须全部 passed，0 failed）
 cd backend-webman && php tests/run.php
 
-# 2. 后端规范检查（回到仓库根目录；必须退出 0 且没有 FAIL 行；checks/ 由后续任务落地，落地后生效）
+# 2. 后端规范检查（回到仓库根目录；必须退出 0 且没有 FAIL 行）
 cd .. && php checks/check-backend.php backend-webman
 ```
 
-任何一条不通过都不算完成。检查脚本用法（`checks/` 由后续任务落地，落地后生效）：
+任何一条不通过都不算完成。检查脚本用法：
 
 ```bash
 php checks/check-backend.php <目录或文件>... [--changed]
 # --changed：只扫 git 改动文件（git diff --name-only HEAD + 未跟踪的 .php / sql_version/*.sql）
 ```
 
-检查脚本自测（`checks/` 由后续任务落地，落地后生效；确认坏样例能命中 B01–B10、样板本身 0 FAIL）：
+检查脚本自测（确认坏样例能命中 B01–B10、样板本身 0 FAIL）：
 
 ```bash
 bash checks/test-check-backend.sh

@@ -75,12 +75,12 @@
 |---|---|---|
 | 成功返回 | `Response::success()` 返回 `\support\Response`（内部 `json()`） | `Response::success()` 返回 `\think\response\Json`（`json($data, 200, [], ['json_encode_param' => ...])`） |
 | 失败返回（直接返回） | `Response::error()` 返回 `\support\Response` | `Response::error()` 返回 `\think\response\Json` |
-
-> 失败响应 `data` 键：webman 版 `Response::error()` 本身空 `data` 时会省略 `data` 键，但业务失败走 `throwExceptionMsg()` → `Http::render()` 恒带 `data` 键（空数组时 `data: []`）；ThinkPHP 版 `Response::error()` 改为恒带 `data` 键，保证 `throwExceptionMsg()` 的失败响应与 webman 逐字段同构，直接调用 `Response::error()` 时比 webman 多一个 `data: []`。
 | 业务失败抛错 | `throwExceptionMsg()` → `throw new app\exception\Http(json_encode([...]))`（异常 message 是 JSON 字符串） | `throwExceptionMsg()` → `throw new think\exception\HttpResponseException(Response::error(...))`（直接携带已构造的 Response 对象，不再序列化/解包 JSON 字符串） |
 | 谁负责渲染 | `app\exception\Http::render()` 解包 message 并 `json()` 输出 | 框架内置 `think\exception\Handle::render()` 遇到 `HttpResponseException` 直接返回它带的 Response，且在 `$ignoreReport` 里，不会写错误日志 |
 | 控制器返回方式 | `return Response::success(...)`（Workerman 响应对象） | `return Response::success(...)`（ThinkPHP Response 对象，框架自动输出） |
 | `status` 缺省 | `config('status.error')`（`throwExceptionMsg` 里） | 同样 `config('status.error')`；`Response::error` 默认参数仍是 `int $status = 0`（与 webman 版签名一致） |
+
+> 失败响应 `data` 键：webman 版 `Response::error()` 本身空 `data` 时会省略 `data` 键，但业务失败走 `throwExceptionMsg()` → `Http::render()` 恒带 `data` 键（空数组时 `data: []`）；ThinkPHP 版 `Response::error()` 改为恒带 `data` 键，保证 `throwExceptionMsg()` 的失败响应与 webman 逐字段同构，直接调用 `Response::error()` 时比 webman 多一个 `data: []`。
 
 **关于 `app/ExceptionHandle.php`**：本样板没有建它，因为 `HttpResponseException` 已经能覆盖全部业务错误（验证失败、公告不存在、上传限制等）。ThinkPHP 8 默认用 `think\exception\Handle`；如果真实项目还要把未捕获异常 / 404 也统一成 `{msg,status,data}`，再建 `app/ExceptionHandle.php` 继承 `think\exception\Handle` 并覆盖 `render($request, Throwable $e)`（把 `HttpResponseException` 交回 `parent::render()`，其余异常包成 `Response::error('服务器内部错误', config('status.system_error'))`）。
 

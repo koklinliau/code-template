@@ -21,8 +21,6 @@ frontend-uniapp/
 │   │   ├── client.js            # 唯一 uni.request / uni.uploadFile 出口（baseUrl、token、状态码、toast）
 │   │   ├── api.js               # noticeApi：接口地址只写在这里
 │   │   └── status.js            # CODE_* 与大写常量 NOTICE_STATUS / NOTICE_STATUS_TEXT
-│   ├── service/
-│   │   └── notice.js            # 页面统一入口：转发导出 noticeApi / NOTICE_STATUS（避免页面出现 /api/ 路径片段）
 │   ├── models/
 │   │   └── notice.js            # 状态归一化/文案、提交字段白名单、封面地址拼接
 │   ├── data/
@@ -47,7 +45,7 @@ frontend-uniapp/
 
 ## 分层规则（页面只做展示和事件转发）
 
-- **请求只走 `api.js`**：页面/组件里不出现 `uni.request`、`uni.uploadFile`，也不出现 `/api/` 或 `/notice/api/` 这类接口路径字面量。页面从 `common/service/notice.js` 取 `noticeApi`（该文件只做转发导出，真正的实现在 `common/api/`），这样页面源码里连 import 路径都不会命中 `/api/` 片段。
+- **请求只走 `api.js`**：页面/组件里不出现 `uni.request`、`uni.uploadFile`，也不出现接口地址字面量（如 `/notice/api/`）；页面直接从 `common/api/api.js`、`common/api/status.js` import 函数与常量（规范检查 F02 会跳过 import/from 行，地址字符串只出现在 `common/api/api.js`）。
 - **业务计算只放 `models/`**：页面不写状态数字比较（用 `NOTICE_STATUS` 常量和 `isOnline()`）、不写金额/数量换算。
 - **mock 数据在 `data/`**：`list.vue` / `detail.vue` 在接口 reject 时回退到 mock 便于无后端预览；接真实项目后删掉 `catch` 里的回退即可。
 - **类名**：沿用 `diygw-*`、`flex`、`diygw-col-*` 等框架类；新类名一律短横线小写（如 `notice-card`、`notice-title`、`notice-actions`），不用下划线、不用 camelCase。
@@ -71,7 +69,7 @@ frontend-uniapp/
 | 编辑白名单 | `Notice::FIELDS_UPDATE = ['id','title','content','status','sort']`；空值不更新 | `buildUpdatePayload` 只用白名单字段；状态用 picker 选 `NOTICE_STATUS` 常量 |
 | 列表参数 | `FIELDS_LIST = ['page','page_size','status','keyword']`，`status` 校验规则 `in:1,2`（整数） | 列表接口只传 `page` / `page_size` / `keyword`；筛选若加状态必须传整数常量 |
 | 详情/删除参数 | `id`（integer > 0） | `api.js` 里 `Number(id)` |
-| **status 返回** | 模型访问器 `Notice::getStatusAttr()` 把 status 转成可读词 `online` / `offline`，`formatRow` 用 `$row->status` 覆盖，所以**列表/详情返回的 `status` 是字符串 `online`/`offline`** | `NOTICE_STATUS = { ONLINE: 1, OFFLINE: 2 }` 是写入/筛选枚举；`models/notice.js` 的 `normalizeStatus` 同时接受词和整数，`isOnline/formatNoticeStatus` 基于归一化结果 |
+| **status 返回** | 模型访问器 `Notice::getStatusAttr()` 把 status 转成可读词 `online` / `offline`，`formatRow` 用 `$row->status` 覆盖，所以**列表/详情返回的 `status` 是词（`online` / `offline`）**；提交/筛选传整数 `1` / `2`（校验规则 `in:1,2`） | `NOTICE_STATUS = { ONLINE: 1, OFFLINE: 2 }` 是写入/筛选枚举；归一化在 `models/notice.js`（`normalizeStatus` 同时接受词和整数，`isOnline/formatNoticeStatus` 基于归一化结果），页面不做状态数字比较 |
 | 封面上传 | `$request->file('cover')` + 参数 `id`（必须已存在公告）；`config('notice.manipulate.cover')`：`max_count` 被 `app/notice/config/manipulate.php` 覆盖为 3、`max_size` 2MB、`allow_ext` jpg/jpeg/png/webp；返回 `{ cover: [文件名] }`，落盘 `public/uploads/notice/` | `uploadCover(id, filePath)` 用 `uploadFile` 字段名 `cover`、`formData: { id }`；新建页未保存前提示先保存；封面地址 `fileBasePath + /uploads/notice/<文件名>` |
 | 校验文案 | 标题去空白非空、最长 100；content 必填；`sort` 整数 ≥ 0 | `edit.vue` 的 blur + 提交校验与必填星号、红框、红字提示 |
 

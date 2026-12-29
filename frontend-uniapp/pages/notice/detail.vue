@@ -41,7 +41,7 @@
 
 <script>
 import zhCN from '@/common/i18n/zh-CN.js'
-import { noticeApi } from '@/common/service/notice.js'
+import { noticeApi } from '@/common/api/api.js'
 import { formatNoticeStatus, formatCovers, isOnline } from '@/common/models/notice.js'
 import { mockNoticeDetail } from '@/common/data/notice.js'
 

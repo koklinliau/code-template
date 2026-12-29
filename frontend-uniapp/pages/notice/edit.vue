@@ -82,7 +82,8 @@
 
 <script>
 import zhCN from '@/common/i18n/zh-CN.js'
-import { noticeApi, NOTICE_STATUS } from '@/common/service/notice.js'
+import { noticeApi } from '@/common/api/api.js'
+import { NOTICE_STATUS } from '@/common/api/status.js'
 import {
 	normalizeStatus,
 	formatNoticeStatus,

@@ -35,7 +35,7 @@
 <script>
 import NoticeCard from '@/components/notice-card.vue'
 import zhCN from '@/common/i18n/zh-CN.js'
-import { noticeApi } from '@/common/service/notice.js'
+import { noticeApi } from '@/common/api/api.js'
 import { formatNoticeList } from '@/common/models/notice.js'
 import { mockNoticeList } from '@/common/data/notice.js'
 

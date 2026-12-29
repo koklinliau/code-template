@@ -1,42 +1,45 @@
 <?php
 
 return [
-    'default' => 'mysql',
+    // 测试默认走 sqlite 样板库（tests/bootstrap.php 每次重建 runtime/template.sqlite）；
+    // 连真实项目 MySQL 时设环境变量 DB_TYPE=mysql，并执行 sql_version/v1_init.sql
+    'default' => getenv('DB_TYPE') ?: 'sqlite',
     'connections' => [
+        'sqlite' => [
+            'type' => 'sqlite',
+            'database' => base_path() . '/runtime/template.sqlite',
+            'prefix' => '',
+            'params' => [],
+            'pool' => [
+                'max_connections' => 5,
+                'min_connections' => 1,
+                'wait_timeout' => 3,
+                'idle_timeout' => 60,
+                'heartbeat_interval' => 50,
+            ],
+        ],
+        // 真实项目照抄这一段（库名 code_template、utf8mb4）
         'mysql' => [
-            // 数据库类型
             'type' => 'mysql',
-            // 服务器地址
-            'hostname' => '127.0.0.1',
-            // 数据库名
-            'database' => 'test',
-            // 数据库用户名
-            'username' => 'root',
-            // 数据库密码
-            'password' => '123456',
-            // 数据库连接端口
-            'hostport' => '3306',
-            // 数据库连接参数
+            'hostname' => getenv('DB_HOST') ?: '127.0.0.1',
+            'database' => 'code_template',
+            'username' => getenv('DB_USERNAME') ?: 'root',
+            'password' => getenv('DB_PASSWORD') ?: '',
+            'hostport' => getenv('DB_PORT') ?: '3306',
             'params' => [
-                // 连接超时3秒
                 \PDO::ATTR_TIMEOUT => 3,
             ],
-            // 数据库编码默认采用utf8
-            'charset' => 'utf8',
-            // 数据库表前缀
+            'charset' => 'utf8mb4',
             'prefix' => '',
-            // 断线重连
             'break_reconnect' => true,
-            // 连接池配置
             'pool' => [
-                'max_connections' => 5, // 最大连接数
-                'min_connections' => 1, // 最小连接数
-                'wait_timeout' => 3,    // 从连接池获取连接等待超时时间
-                'idle_timeout' => 60,   // 连接最大空闲时间，超过该时间会被回收
-                'heartbeat_interval' => 50, // 心跳检测间隔，需要小于60秒
+                'max_connections' => 5,
+                'min_connections' => 1,
+                'wait_timeout' => 3,
+                'idle_timeout' => 60,
+                'heartbeat_interval' => 50,
             ],
         ],
     ],
-    // 自定义分页类
-    'paginator' =>  '',
+    'paginator' => '',
 ];

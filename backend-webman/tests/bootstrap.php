@@ -27,6 +27,34 @@ if (!defined('TEST_BOOTSTRAP_LOADED')) {
     // 加载 config/*.php，使 config('status.xxx') 等可用
     Config::load(BASE_PATH . '/config');
 
+    // SQLite 表夹具：每次运行先删 runtime/template.sqlite，再按 fixtures/schema.sqlite.sql 重建
+    (function () {
+        $fixture = __DIR__ . '/fixtures/schema.sqlite.sql';
+        if (!is_file($fixture)) {
+            return;
+        }
+        if (!extension_loaded('pdo_sqlite')) {
+            @dl('pdo_sqlite');
+        }
+        if (!extension_loaded('pdo_sqlite')) {
+            fwrite(STDERR, '[bootstrap] 跳过 SQLite 夹具重建：当前 PHP 未启用 pdo_sqlite（可改用 php -d extension=pdo_sqlite tests/run.php）' . PHP_EOL);
+            return;
+        }
+        $dbFile = BASE_PATH . '/runtime/template.sqlite';
+        foreach ([$dbFile, $dbFile . '-wal', $dbFile . '-shm', $dbFile . '-journal'] as $file) {
+            if (is_file($file)) {
+                unlink($file);
+            }
+        }
+        $dir = dirname($dbFile);
+        if (!is_dir($dir)) {
+            mkdir($dir, 0777, true);
+        }
+        $pdo = new \PDO('sqlite:' . $dbFile);
+        $pdo->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION);
+        $pdo->exec(file_get_contents($fixture));
+    })();
+
     $GLOBALS['__test_passed'] = 0;
     $GLOBALS['__test_failed'] = 0;
     $GLOBALS['__test_finished'] = false;

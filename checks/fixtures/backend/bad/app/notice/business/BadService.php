@@ -36,7 +36,9 @@ class BadService
         $id = $max + 1;
         // B10：SQL 里的 MAX(id)
         $row = Db::query('SELECT MAX(id) FROM bad_record');
+        // B10：全限定 \max('id')
+        $max2 = (int)\max('id');
 
-        return $id;
+        return $id + $max2;
     }
 }

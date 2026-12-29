@@ -69,11 +69,6 @@ function main(array $argv): int
     return $checker->run();
 }
 
-function usage(): string
-{
-    return "用法: php checks/check-backend.php <目录或文件>... [--changed]\n";
-}
-
 function normalizeSlashes(string $path): string
 {
     return str_replace('\\', '/', $path);
@@ -276,6 +271,14 @@ function isNameToken(array $t, string $name, bool $caseInsensitive = false): boo
     return $caseInsensitive ? strcasecmp((string)$last, $name) === 0 : $last === $name;
 }
 
+function isIdentifierToken(array $t): bool
+{
+    if (isTrivia($t)) {
+        return false;
+    }
+    return preg_match('/^[A-Za-z_\x80-\xff][A-Za-z0-9_\x80-\xff]*$/', $t['text']) === 1;
+}
+
 function stringLiteralValue(array $t): ?string
 {
     if ($t['id'] !== T_CONSTANT_ENCAPSED_STRING) {
@@ -451,7 +454,7 @@ function parseMethods(array $tokens, int $bodyStart, int $bodyEnd): array
             if ($nameIdx !== null && $tokens[$nameIdx]['text'] === '&') {
                 $nameIdx = nextSig($tokens, $nameIdx, 1);
             }
-            if ($nameIdx === null || $tokens[$nameIdx]['id'] !== T_STRING) {
+            if ($nameIdx === null || !isIdentifierToken($tokens[$nameIdx])) {
                 $i++;
                 continue;
             }
@@ -1128,12 +1131,22 @@ final class BackendChecker
                 }
                 $prev = nextSig($tokens, $i, -1);
                 if ($prev !== null && in_array($tokens[$prev]['id'], ['(', ','], true)) {
-                    $receiver = $isRequestVar ? '$request' : 'request()';
-                    $fails[] = [
-                        $e['display'],
-                        $tok['line'],
-                        "不得把 {$receiver}->{$tokens[$d]['text']}() 直接作为实参传入，须先经 array_intersect_key 或局部变量",
-                    ];
+                    // 作为 array_intersect_key 的第一个实参传入属于白名单安全写法，豁免
+                    $allowed = false;
+                    if ($tokens[$prev]['id'] === '(') {
+                        $caller = nextSig($tokens, $prev, -1);
+                        if ($caller !== null && isNameToken($tokens[$caller], 'array_intersect_key')) {
+                            $allowed = true;
+                        }
+                    }
+                    if (!$allowed) {
+                        $receiver = $isRequestVar ? '$request' : 'request()';
+                        $fails[] = [
+                            $e['display'],
+                            $tok['line'],
+                            "不得把 {$receiver}->{$tokens[$d]['text']}() 直接作为实参传入，须先经 array_intersect_key 或局部变量",
+                        ];
+                    }
                 }
             }
         }
@@ -1575,7 +1588,7 @@ final class BackendChecker
                     }
                     continue;
                 }
-                if ($tok['id'] !== T_STRING || strcasecmp($tok['text'], 'max') !== 0) {
+                if (!in_array($tok['id'], [T_STRING, T_NAME_FULLY_QUALIFIED], true) || strcasecmp(ltrim($tok['text'], '\\'), 'max') !== 0) {
                     continue;
                 }
                 $open = nextSig($tokens, $i, 1);

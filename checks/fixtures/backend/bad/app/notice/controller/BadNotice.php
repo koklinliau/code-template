@@ -36,12 +36,22 @@ class BadNotice
         return json($encoded);
     }
 
+    // B01：list 是 PHP 关键字（T_LIST），方法体里没有 Validate::check(
     public function list(Request $request)
     {
         $body = (array)$request->post();
         $data = array_intersect_key($body, array_flip(['page', 'page_size']));
-        Validate::check($data, $this->validate, 'list');
 
         return Response::success('ok', $this->bus->list($data));
+    }
+
+    // 合规方法：Validate::check( 正常调用
+    public function detail(Request $request)
+    {
+        $body = (array)$request->post();
+        $data = array_intersect_key($body, array_flip(['id']));
+        Validate::check($data, $this->validate, 'detail');
+
+        return Response::success('ok', $this->bus->detail($data));
     }
 }

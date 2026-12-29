@@ -16,11 +16,31 @@ for r in F01 F02 F03 F04 F05 F06; do
   echo "$out" | grep -q "FAIL $r " || { echo "missing FAIL for $r"; echo "$out"; exit 1; }
 done
 echo "$out" | tail -n 1 | grep -Eq '^[0-9]+ pass, [0-9]+ fail$' || { echo "missing summary line: $(echo "$out" | tail -n 1)"; exit 1; }
-# F05 必须同时命中大写文件名与下划线文件名
-echo "$out" | grep -q "FAIL F05 .*ListPage.vue:" || { echo "missing FAIL for F05 ListPage.vue"; exit 1; }
-echo "$out" | grep -q "FAIL F05 .*list_page.vue:" || { echo "missing FAIL for F05 list_page.vue"; exit 1; }
+echo "$out" | tail -n 1 | grep -q '^0 pass, 15 fail$' || { echo "unexpected summary: $(echo "$out" | tail -n 1)"; exit 1; }
 
-# 2. 正面样例：安全写法（import 行含 /api/ 不算 F02、状态码用常量、框架类名）必须 0 FAIL 且退出 0
+# 行号必须为文件真实行号（防 blockLines 偏移回归）
+badlist="checks/fixtures/frontend/bad/pages/notice/list.vue"
+for expect in \
+  "F01 $badlist:25 " \
+  "F02 $badlist:25 " \
+  "F03 $badlist:8 " \
+  "F03 $badlist:28 " \
+  "F04 $badlist:10 " \
+  "F04 $badlist:12 " \
+  "F04 $badlist:32 " \
+  "F04 $badlist:33 " \
+  "F04 $badlist:34 " \
+  "F06 $badlist:2 " \
+  "F06 $badlist:4 " \
+  "F06 $badlist:41 " \
+  "F06 $badlist:45 "; do
+  echo "$out" | grep -q "FAIL $expect" || { echo "missing/wrong line: FAIL $expect"; echo "$out"; exit 1; }
+done
+# F05 必须同时命中大写文件名与下划线文件名
+echo "$out" | grep -q "FAIL F05 checks/fixtures/frontend/bad/pages/notice/ListPage.vue:" || { echo "missing FAIL for F05 ListPage.vue"; exit 1; }
+echo "$out" | grep -q "FAIL F05 checks/fixtures/frontend/bad/pages/notice/list_page.vue:" || { echo "missing FAIL for F05 list_page.vue"; exit 1; }
+
+# 2. 正面样例：安全写法（import / require 行含 /api/ 不算 F02、状态码用常量、框架类名）必须 0 FAIL 且退出 0
 good=$(node checks/check-frontend.mjs checks/fixtures/frontend/good)
 if echo "$good" | grep -q '^FAIL'; then
   echo "good fixtures must have no FAIL:"

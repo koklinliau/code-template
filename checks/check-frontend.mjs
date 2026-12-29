@@ -6,6 +6,7 @@
  *   - F01/F02/F03/F04/F06：pages/**\/*.vue 与 components/**\/*.vue。
  *     F03/F04 计划原文写的是「页面里」，实现把 components 也纳入同一口径：
  *     uni-app 的模板片段/展示逻辑常下沉到组件，只扫 pages 容易漏；样板中两者均为 0 FAIL。
+ *   - F03/F04 扫描范围为 <template>（指令属性表达式与 {{ }} 插值）+ <script>，<style> 不扫。
  *   - F05：pages/ 下 .vue 的文件名（只查 basename，不查目录名）。
  * 非 .vue 文件（如 common/api/api.js、common/models/*.js）不在扫描范围内：
  *   接口地址、状态常量、业务计算本来就允许写在那里。
@@ -13,11 +14,11 @@
  * 规则：
  *   F01 页面/组件不得出现 uni.request（统一经 common/api/client.js 出口）。
  *   F02 页面/组件不得出现 /api/ 字符串字面量（接口地址只写在 common/api/api.js）；
- *       import/require/from '...' 行不算（跳过 ^\s*import\b、require(、from '...' 行）。
- *   F03 页面/组件 <script> 里不得对 status 变量做数字比较（=== 1 / !== 2 / == -1 等），
- *       必须用 common/api/status.js 导出的常量。
- *   F04 页面/组件 <script> 里不得出现业务计算（* 100、/ 100、* quantity、
- *       与金额变量同行的 .toFixed(），必须放 common/models/。
+ *       import/require/from '...' 语句行不算（跳过 ^\s*import\b、require( 语句、from '...' 语句）。
+ *   F03 页面/组件模板表达式与 <script> 里不得对 status 变量做数字比较（=== 1 / !== 2 / == -1 等，
+ *       含 item['status'] 写法），必须用 common/api/status.js 导出的常量。
+ *   F04 页面/组件模板表达式与 <script> 里不得出现业务计算（* 100、/ 100、* quantity、
+ *       与金额变量同行的 .toFixed(；金额变量名支持 unitPrice 等 camelCase 写法），必须放 common/models/。
  *   F05 pages/ 下 .vue 文件名必须匹配 ^[a-z][a-z0-9-]*\.vue$（不允许大写、下划线）。
  *   F06 <style> 选择器与模板 class / :class 中，除框架类（diygw- 前缀、flex、row、col、
  *       center、between）外的新类名必须短横线小写 ^[a-z][a-z0-9-]*$。
@@ -28,7 +29,7 @@
  *   中的 .vue；在非 git 目录运行会退出 2。
  *
  * 输出：每行 PASS|FAIL <规则ID> <文件>:<行号> <说明>，结尾 "N pass, M fail"；有 FAIL 退出 1。
- * 纯 Node 内置模块（fs/path/child_process），无第三方依赖。
+ * 行号一律为文件真实行号。纯 Node 内置模块（fs/path/child_process），无第三方依赖。
  */
 
 import fs from 'node:fs'
@@ -40,7 +41,12 @@ const SKIP_DIRS = new Set(['.git', 'node_modules', 'dist', 'unpackage', 'uni_mod
 const FRAMEWORK_CLASSES = new Set(['flex', 'row', 'col', 'center', 'between'])
 const F05_NAME_RE = /^[a-z][a-z0-9-]*\.vue$/
 const CLASS_NAME_RE = /^[a-z][a-z0-9-]*$/
-const AMOUNT_WORD_RE = /\b(?:price|amount|money|fee|total|cost|pay|paid|discount|refund|balance|yuan|cent|sum)\w*\b|金额|价格|费用|总价|单价|余额/i
+// 金额相关词段（camelCase 按驼峰拆段后比对，避免 summary/payload 这类误报）
+const AMOUNT_WORDS = new Set([
+  'price', 'amount', 'money', 'fee', 'total', 'subtotal', 'cost', 'pay', 'paid',
+  'discount', 'refund', 'balance', 'yuan', 'cent', 'sum'
+])
+const AMOUNT_CN_RE = /金额|价格|费用|总价|单价|余额/
 
 function toPosix(p) {
   return p.replace(/\\/g, '/')
@@ -243,13 +249,48 @@ function lineNumberAt(content, offset) {
 
 function isFullCommentLine(line) {
   const t = line.trim()
-  return t.startsWith('//') || t.startsWith('/*') || t.startsWith('*')
+  return t.startsWith('//') || t.startsWith('/*') || t.startsWith('*') || t.startsWith('<!--')
 }
 
+/** 去掉行尾 // 注释（尊重引号内的 //，如 URL 字符串）。 */
+function stripLineComment(line) {
+  let quote = null
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i]
+    if (quote) {
+      if (ch === '\\') {
+        i++
+        continue
+      }
+      if (ch === quote) quote = null
+      continue
+    }
+    if (ch === "'" || ch === '"' || ch === '`') {
+      quote = ch
+      continue
+    }
+    if (ch === '/' && line[i + 1] === '/') {
+      return line.slice(0, i)
+    }
+  }
+  return line
+}
+
+function stripStringLiterals(line) {
+  return line.replace(/(['"`])(?:\\.|(?!\1)[^\\])*?\1/g, "''")
+}
+
+/**
+ * import / require / from '...' 语句行判定：先剥掉字符串字面量再按语句开头判断，
+ * 避免 `const s = 'from ' + '/api/notice'` 这种行被误当成 import 行而整行跳过。
+ */
 function isImportLine(line) {
-  return /^\s*import\b/.test(line)
-    || /\brequire\s*\(/.test(line)
-    || /\bfrom\s+['"]/.test(line)
+  const stripped = stripStringLiterals(line)
+  if (/^\s*import\b/.test(stripped)) return true
+  if (/^\s*export\b[^;]*\bfrom\s+''/.test(stripped)) return true
+  if (/^\s*\}?\s*from\s+''/.test(stripped)) return true
+  if (/^\s*(?:(?:const|let|var)\s+[A-Za-z_$][\w$]*\s*=\s*|(?:module\.)?exports\.[\w$]+\s*=\s*)?require\s*\(\s*''\s*\)/.test(stripped)) return true
+  return false
 }
 
 function isFrameworkClass(name) {
@@ -265,15 +306,16 @@ function loadFile(abs) {
 }
 
 /**
- * 取出某个标签块（script/style）的逐行列表，带原始行号。
+ * 取出某个标签块（script/style）的逐行列表，带文件真实行号。
+ * 用分组正则分别捕获开始标签、body、结束标签：bodyStart = m.index + m[1].length。
  */
 function blockLines(content, tag) {
-  const re = new RegExp(`<${tag}\\b[^>]*>([\\s\\S]*?)<\\/${tag}>`, 'gi')
+  const re = new RegExp(`(<${tag}\\b[^>]*>)([\\s\\S]*?)(<\\/${tag}>)`, 'gi')
   const result = []
   let m
   while ((m = re.exec(content)) !== null) {
-    const body = m[1]
-    const bodyStart = m.index + m[0].length - body.length
+    const body = m[2]
+    const bodyStart = m.index + m[1].length
     const baseLine = lineNumberAt(content, bodyStart)
     const lines = body.split(/\r?\n/)
     for (let i = 0; i < lines.length; i++) {
@@ -281,6 +323,82 @@ function blockLines(content, tag) {
     }
   }
   return result
+}
+
+/**
+ * 抽取 <template> 中的表达式片段（指令属性值与 {{ }} 插值），带真实行号。
+ * 先去掉 HTML 注释（保留换行以维持行号）；普通属性（class/title/placeholder 等）不是表达式，不抽取。
+ */
+function templateExpressionLines(content) {
+  const out = []
+  const open = content.match(/<template\b[^>]*>/i)
+  if (!open) return out
+  const lower = content.toLowerCase()
+  const closeIdx = lower.lastIndexOf('</template>')
+  if (closeIdx <= open.index) return out
+  const bodyStart = open.index + open[0].length
+  const body = content.slice(bodyStart, closeIdx).replace(/<!--[\s\S]*?-->/g, (s) => s.replace(/[^\n]/g, ' '))
+  const baseLine = lineNumberAt(content, bodyStart)
+  const lines = body.split(/\r?\n/)
+  const attrRe = /([^\s=<>"'/]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g
+  const mustacheRe = /\{\{([\s\S]*?)\}\}/g
+  for (let i = 0; i < lines.length; i++) {
+    const lineNo = baseLine + i
+    const text = lines[i].replace(/<!--[\s\S]*?-->/g, ' ')
+    let m
+    attrRe.lastIndex = 0
+    while ((m = attrRe.exec(text)) !== null) {
+      const name = m[1]
+      if (!/^(:|@|#|v-)/.test(name)) continue
+      const value = m[2] !== undefined ? m[2] : m[3]
+      out.push({ line: value, lineNo, template: true })
+    }
+    mustacheRe.lastIndex = 0
+    while ((m = mustacheRe.exec(text)) !== null) {
+      out.push({ line: m[1], lineNo, template: true })
+    }
+  }
+  return out
+}
+
+/**
+ * F03/F04 的扫描行：<script> 原文行 + <template> 表达式行（<style> 不扫）。
+ */
+function expressionLines(content) {
+  const out = []
+  for (const b of blockLines(content, 'script')) {
+    out.push({ line: b.line, lineNo: b.lineNo, script: true })
+  }
+  for (const t of templateExpressionLines(content)) {
+    out.push({ line: t.line, lineNo: t.lineNo, script: false })
+  }
+  return out
+}
+
+/** 数据清理：去掉行尾 // 注释、把 item['status'] 归一成 item.status、剥字符串字面量。 */
+function cleanExpression(line, script) {
+  let text = line
+  if (script) {
+    if (isFullCommentLine(text)) return ''
+    text = stripLineComment(text)
+  }
+  text = text.replace(/\[\s*(['"])status\1\s*\]/gi, '.status')
+  text = stripStringLiterals(text)
+  return text
+}
+
+/** 金额变量名判定：按驼峰拆词，unitPrice / salePrice / itemPrice / totalPrice / price 均命中；summary / payload 不误报。 */
+function hasAmountWord(line) {
+  if (AMOUNT_CN_RE.test(line)) return true
+  const identRe = /[A-Za-z_$][\w$]*/g
+  let m
+  while ((m = identRe.exec(line)) !== null) {
+    const parts = m[0].replace(/([a-z0-9])([A-Z])/g, '$1 $2').split(/[_\s$]+/)
+    for (const part of parts) {
+      if (part && AMOUNT_WORDS.has(part.toLowerCase())) return true
+    }
+  }
+  return false
 }
 
 // ---------------------------------------------------------------------------
@@ -293,7 +411,11 @@ function checkF01(entries) {
   for (const e of files) {
     const content = loadFile(e.abs)
     content.split(/\r?\n/).forEach((line, idx) => {
-      if (/\buni\.request\b/.test(line)) {
+      if (isFullCommentLine(line)) return
+      const cleaned = stripLineComment(line)
+        .replace(/<!--[\s\S]*?-->/g, ' ')
+        .replace(/\/\*[\s\S]*?\*\//g, ' ')
+      if (/\buni\.request\b/.test(cleaned)) {
         fails.push([e.display, idx + 1, '不得直接调用 uni.request，统一经 common/api/client.js 出口'])
       }
     })
@@ -319,17 +441,14 @@ function checkF02(entries) {
     content.split(/\r?\n/).forEach((line, idx) => {
       if (isFullCommentLine(line)) return
       if (isImportLine(line)) return
-      const hit = extractStringLiterals(line).some((s) => s.includes('/api/'))
+      const cleaned = stripLineComment(line).replace(/<!--[\s\S]*?-->/g, ' ')
+      const hit = extractStringLiterals(cleaned).some((s) => s.includes('/api/'))
       if (hit) {
         fails.push([e.display, idx + 1, '不得出现 /api/ 字符串字面量，接口地址只写在 common/api/api.js'])
       }
     })
   }
   return { files, fails }
-}
-
-function stripStringLiterals(line) {
-  return line.replace(/(['"`])(?:\\.|(?!\1)[^\\])*?\1/g, "''")
 }
 
 function lastSegment(ident) {
@@ -348,9 +467,9 @@ function checkF03(entries) {
   const rightRe = /(?<![\w$])(-?\d+)\s*(===|!==|==|!=)\s*([A-Za-z_$][\w$]*(?:\s*\.\s*[A-Za-z_$][\w$]*)*)/g
   for (const e of files) {
     const content = loadFile(e.abs)
-    for (const { line, lineNo } of blockLines(content, 'script')) {
-      if (isFullCommentLine(line)) continue
-      const cleaned = stripStringLiterals(line)
+    for (const { line, lineNo, script } of expressionLines(content)) {
+      const cleaned = cleanExpression(line, script)
+      if (!cleaned) continue
       let hit = null
       let m
       leftRe.lastIndex = 0
@@ -385,15 +504,15 @@ function checkF04(entries) {
   const toFixedRe = /\.toFixed\s*\(/
   for (const e of files) {
     const content = loadFile(e.abs)
-    for (const { line, lineNo } of blockLines(content, 'script')) {
-      if (isFullCommentLine(line)) continue
-      const cleaned = stripStringLiterals(line)
+    for (const { line, lineNo, script } of expressionLines(content)) {
+      const cleaned = cleanExpression(line, script)
+      if (!cleaned) continue
       const reasons = []
       const hm = cleaned.match(hundredRe)
       if (hm) reasons.push(`${hm[0]} 换算`)
       const qm = cleaned.match(quantityRe)
       if (qm) reasons.push(`${qm[0].trim()} 数量计算`)
-      if (toFixedRe.test(cleaned) && AMOUNT_WORD_RE.test(cleaned)) reasons.push('.toFixed( 金额格式化')
+      if (toFixedRe.test(cleaned) && hasAmountWord(cleaned)) reasons.push('.toFixed( 金额格式化')
       if (reasons.length) {
         fails.push([e.display, lineNo, `不得在页面做业务计算（${reasons.join('、')}），放 common/models/`])
       }
@@ -436,23 +555,24 @@ function checkF06(entries) {
     const tplCloseIdx = lower.lastIndexOf('</template>')
     if (tplOpen && tplCloseIdx > tplOpen.index) {
       const start = tplOpen.index + tplOpen[0].length
-      const tpl = content.slice(start, tplCloseIdx)
+      // HTML 注释替换为等长空白（保留换行，行号不错位）
+      const tpl = content.slice(start, tplCloseIdx).replace(/<!--[\s\S]*?-->/g, (s) => s.replace(/[^\n]/g, ' '))
       const baseLine = lineNumberAt(content, start)
 
       const staticRe = /(?<![\w:.-])class\s*=\s*(?:"([^"]*)"|'([^']*)')/g
       let m
       while ((m = staticRe.exec(tpl)) !== null) {
-        const value = m[1] !== undefined ? m[1] : m[2]
-        if (value.includes('{{') || value.includes('}}')) continue
+        const rawValue = m[1] !== undefined ? m[1] : m[2]
+        const value = rawValue.replace(/\{\{[\s\S]*?\}\}/g, ' ')
         const lineNo = baseLine + (tpl.slice(0, m.index).match(/\n/g) || []).length
         for (const name of value.split(/\s+/)) {
           if (name) report(e, lineNo, name, '模板')
         }
       }
 
-      const dynRe = /(?::|v-bind:)class\s*=\s*"([^"]*)"/g
+      const dynRe = /(?::|v-bind:)class\s*=\s*(?:"([^"]*)"|'([^']*)')/g
       while ((m = dynRe.exec(tpl)) !== null) {
-        const value = m[1]
+        const value = m[1] !== undefined ? m[1] : m[2]
         const lineNo = baseLine + (tpl.slice(0, m.index).match(/\n/g) || []).length
         const names = new Set()
         // 对象字面量键：'{ fooBar: x }' 或 "{ 'foo-bar': x }"
@@ -461,6 +581,15 @@ function checkF06(entries) {
         while ((km = keyRe.exec(value)) !== null) {
           const n = km[2] !== undefined ? km[2] : km[3]
           if (n && !/\s/.test(n)) names.add(n)
+        }
+        // 简写对象：'{ fooBar }'
+        const objRe = /\{([^{}]*)\}/g
+        let om
+        while ((om = objRe.exec(value)) !== null) {
+          for (const part of om[1].split(',')) {
+            const token = part.trim()
+            if (/^[A-Za-z_$][\w$]*$/.test(token)) names.add(token)
+          }
         }
         // 三元/数组里的字符串字面量：:class="a ? 'fooBar' : 'x-y'"
         const strRe = /(['"])([A-Za-z_][\w-]*)\1/g
@@ -489,6 +618,7 @@ function checkF06(entries) {
       }
       const trimmed = text.trim()
       if (trimmed.startsWith('//') || trimmed.startsWith('@')) continue
+      text = text.replace(/(['"])(?:\\.|(?!\1)[^\\])*?\1/g, "''")
       text = text.replace(/url\([^)]*\)/g, '')
       const clsRe = /\.([A-Za-z_][\w-]*)/g
       let cm

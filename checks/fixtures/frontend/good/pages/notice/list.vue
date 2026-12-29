@@ -36,6 +36,10 @@ export default {
 			const params = { page: 1, page_size: 20 }
 			noticeApi.list(params)
 		},
+		loadLegacy() {
+			const legacyApi = require('@/common/api/api.js')
+			return legacyApi
+		},
 		openDetail(item) {
 			if (!item || !item.id) return
 			uni.navigateTo({ url: `/pages/notice/detail?id=${item.id}` })

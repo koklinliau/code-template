@@ -1,8 +1,15 @@
 <template>
 	<view class="noticePage">
+		<!-- F06 模板 camelCase / 下划线类名 -->
 		<view class="notice_bad">
 			<text class="flex">{{ title }}</text>
 		</view>
+		<!-- F03 模板状态码数字比较 -->
+		<view v-if="item.status === 1">online</view>
+		<!-- F04 模板 / 100 -->
+		<text>{{ item.price / 100 }}</text>
+		<!-- F04 模板 camelCase 金额变量 .toFixed( -->
+		<text>{{ item.unitPrice.toFixed(2) }}</text>
 	</view>
 </template>
 

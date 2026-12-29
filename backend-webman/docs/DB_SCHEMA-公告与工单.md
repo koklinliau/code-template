@@ -1,6 +1,6 @@
 # 数据库说明：公告与工单
 
-对应 DDL：`sql_version/v1_init.sql`（MySQL 8 / MariaDB）。测试夹具 `tests/fixtures/schema.sqlite.sql` 列名一致，仅把 JSON 换成 TEXT、自增主键换成 `INTEGER PRIMARY KEY AUTOINCREMENT`。
+对应 DDL：`sql_version/v1_init.sql`（MySQL 8 / MariaDB）。测试夹具 `tests/fixtures/schema.sqlite.sql` 列名一致，类型换算：`TINYINT` / `INT UNSIGNED` → `INTEGER`、`DATETIME(4)` → `DATETIME`（存字符串）、`JSON` → `TEXT`，自增主键换成 `INTEGER PRIMARY KEY AUTOINCREMENT`；另外 SQLite 索引名是库级唯一，`ticket` 表的两个索引在 SQLite 夹具里改名为 `idx_ticket_shop_status`、`idx_ticket_shop_remove_time`（MySQL DDL 里的 `idx_shop_status`、`idx_shop_remove_time` 不变）。
 
 通用约定（见设计文档 §3.6）：
 

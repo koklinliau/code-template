@@ -27,18 +27,20 @@ if (!defined('TEST_BOOTSTRAP_LOADED')) {
     // 加载 config/*.php，使 config('status.xxx') 等可用
     Config::load(BASE_PATH . '/config');
 
-    // SQLite 表夹具：每次运行先删 runtime/template.sqlite，再按 fixtures/schema.sqlite.sql 重建
+    // 初始化 think-orm 的 Db 管理器（绑定容器 + Db::setConfig(config('think-orm'))），
+    // 测试里可直接用 \think\facade\Db::table(...)
+    \Webman\ThinkOrm\ThinkOrm::start(null);
+
+    // SQLite 表夹具：每次运行先删 runtime/template.sqlite，再按 fixtures/schema.sqlite.sql 重建。
+    // Windows 下 dl() 不可用，不靠动态加载扩展：没启用 pdo_sqlite 就直接 fail fast。
     (function () {
         $fixture = __DIR__ . '/fixtures/schema.sqlite.sql';
         if (!is_file($fixture)) {
             return;
         }
         if (!extension_loaded('pdo_sqlite')) {
-            @dl('pdo_sqlite');
-        }
-        if (!extension_loaded('pdo_sqlite')) {
-            fwrite(STDERR, '[bootstrap] 跳过 SQLite 夹具重建：当前 PHP 未启用 pdo_sqlite（可改用 php -d extension=pdo_sqlite tests/run.php）' . PHP_EOL);
-            return;
+            fwrite(STDERR, '当前 PHP 未启用 pdo_sqlite，请用 php -d extension=pdo_sqlite tests/run.php 或在 php.ini 启用 extension=pdo_sqlite' . PHP_EOL);
+            exit(1);
         }
         $dbFile = BASE_PATH . '/runtime/template.sqlite';
         foreach ([$dbFile, $dbFile . '-wal', $dbFile . '-shm', $dbFile . '-journal'] as $file) {

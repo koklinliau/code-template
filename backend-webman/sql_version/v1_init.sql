@@ -47,5 +47,6 @@ CREATE TABLE `ticket_history` (
   `create_time` DATETIME(4) NOT NULL,
   PRIMARY KEY (`id`),
   KEY `idx_ticket_id` (`ticket_id`),
+  KEY `idx_operator_id` (`operator_id`),
   KEY `idx_shop_create_time` (`shop_id`, `create_time`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

@@ -1460,10 +1460,6 @@ final class BackendChecker
         }
         foreach ($columns as $col) {
             $cn = $col['name'];
-            if ($cn === 'operator_id') {
-                // 边界：样板 ticket_history.operator_id 未建索引，且样板必须全 PASS，故豁免
-                continue;
-            }
             $needIndex = (str_ends_with($cn, '_id') && $cn !== 'id')
                 || str_ends_with($cn, '_no')
                 || $cn === 'row_key';

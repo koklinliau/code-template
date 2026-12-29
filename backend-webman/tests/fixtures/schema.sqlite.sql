@@ -45,4 +45,5 @@ CREATE TABLE `ticket_history` (
   `create_time` DATETIME NOT NULL
 );
 CREATE INDEX `idx_ticket_id` ON `ticket_history` (`ticket_id`);
+CREATE INDEX `idx_operator_id` ON `ticket_history` (`operator_id`);
 CREATE INDEX `idx_shop_create_time` ON `ticket_history` (`shop_id`, `create_time`);

@@ -24,6 +24,13 @@ if (!defined('TEST_BOOTSTRAP_LOADED')) {
         require_once $file;
     }
 
+    // config/route.php 会加载 app/*/route/*.php，Route::group 需要 collector 已就绪
+    // （运行时由 Route::load 设置；测试脚手架这里手动初始化，保证 config 加载不报错）
+    \Webman\Route::setCollector(new \FastRoute\RouteCollector(
+        new \FastRoute\RouteParser\Std(),
+        new \FastRoute\DataGenerator\GroupCountBased()
+    ));
+
     // 加载 config/*.php，使 config('status.xxx') 等可用
     Config::load(BASE_PATH . '/config');
 

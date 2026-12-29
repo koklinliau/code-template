@@ -37,6 +37,7 @@ php tests/run.php
 | `config/think-orm.php` | 数据库连接：默认 sqlite（测试夹具），`DB_TYPE=mysql` 切 MySQL | 业务查询 |
 | `config/notice/app.php`、`config/ticket/app.php` | webman 加载 `config/<模块>/*.php` 的开关：同目录 `app.php` 存在且 `enable => true` 时该模块配置才会被加载，**必须保留不可删**（删掉后 `config('notice.manipulate.*')` / `config('ticket.manipulate.*')` 全变 null） | 限额、枚举 |
 | `docs/DB_SCHEMA-<模块>.md` | 表结构、索引、软删规则、状态码/类型码与 `config/system.php` 对照 | SQL 迁移语句 |
+| [`docs/SKU与权限.md`](docs/SKU与权限.md) | 权限三张表 + 可选缓存 + 权限判断统一入口；SKU 维度/值/组合明细表 + 模型访问器 + 业务层组装；每节附静态检查规则与人工复审项 | 业务代码实现（文中仅为节选） |
 | `sql_version/vN_xxx.sql` | 版本化 DDL（MySQL 8），`v1_init.sql` 是初始表 | 业务代码、数据修复脚本 |
 | `tests/bootstrap.php`、`tests/run.php` | 纯逻辑测试脚手架：加载配置、初始化 think-orm、按 `tests/fixtures/schema.sqlite.sql` 重建 SQLite、定义 `test` / `assert_same` / `assert_throws_http` | 业务测试用例 |
 | `tests/*_test.php` | 模块测试用例（`notice_test.php`、`ticket_test.php`、`ticket_factory_test.php`、`config_test.php`、`smoke_test.php`） | 连 MySQL 的集成测试 |

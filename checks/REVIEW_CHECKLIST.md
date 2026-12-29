@@ -2,7 +2,7 @@
 
 给代码审查用的对照表：每条规则写清「查什么、怎么查、反面长什么样」。静态检查脚本能抓到的，以脚本输出为准；脚本抓不到的（比如数字写死、拼响应 JSON），按「人工复审项」逐条看代码。
 
-- 后端规则 `B01`–`B10`：对应 `checks/check-backend.php`，只扫 webman 目录（`backend-webman` 这类结构，`app/<模块>/controller` 等）；`backend-thinkphp` 写法不同，不在该脚本范围。
+- 后端规则 `B01`–`B10`：对应 `checks/check-backend.php`，只适用于 webman 目录（`backend-webman` 这类结构，`app/<模块>/controller` 等）；`backend-thinkphp` 写法不同，不要对该目录运行脚本（硬跑会因配置加载方式不同误报 B09），按本清单人工复核。
 - 数据库规范十条：对应设计文档 §3.6，其中大部分由 `B08`、`B09`、`B06`、`B07`、`B10` 覆盖，其余看 DDL 文档与表结构。
 - 前端规则 `F01`–`F06`：对应 `checks/check-frontend.mjs`，扫描 `pages/**/*.vue` 与 `components/**/*.vue`（`F05` 只查 `pages/` 下的文件名）。
 

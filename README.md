@@ -31,7 +31,7 @@ code-template/
 
 把 `backend-webman` 的公告模块按 ThinkPHP 8 改写的对照版：同名类、同方法签名、同接口路径、同响应格式，只在框架适配处不同（请求/Session/上传对象、异常载体、路由写法、配置加载、模型目录）。
 
-注意：这个目录没有在真实运行的 ThinkPHP 项目里启动或跑测试，只做了 `php -l` 语法检查和对照本机已有 ThinkPHP 8.1.4 项目的 vendor 源码确认；差异点列在 `backend-thinkphp/README.md` 第 4 节「待用户确认」。`checks/check-backend.php` 只面向 webman 结构，**不扫描本目录**。
+注意：这个目录没有在真实运行的 ThinkPHP 项目里启动或跑测试，只做了 `php -l` 语法检查和对照本机已有 ThinkPHP 8.1.4 项目的 vendor 源码确认；差异点列在 `backend-thinkphp/README.md` 第 4 节「待用户确认」。`checks/check-backend.php` 只适用于 webman 项目，**不要对 ThinkPHP 代码运行**（脚本按 webman 的 `config/<模块>/manipulate.php` 找配置，对 `backend-thinkphp` 硬跑会误报 B09）；ThinkPHP 项目按 `checks/REVIEW_CHECKLIST.md` 人工复核。
 
 ### frontend-uniapp/
 
@@ -103,7 +103,7 @@ node checks/check-frontend.mjs <目录>... [--changed]
 - **输出格式**：每行 `PASS|FAIL <规则ID> <文件>:<行号> <说明>`，最后一行 `N pass, M fail`。一条规则只要有 FAIL 就逐条列出，没有 FAIL 则输出一行 `PASS <规则ID> ... 通过（检查 N 个文件）`。
 - **退出码**：`0` 全部通过；`1` 有 FAIL；`2` 用法错误（没给路径、路径不存在、或 `--changed` 不在 git 仓库里）。
 - **自动跳过目录**：后端跳过 `.git` / `vendor` / `runtime` / `node_modules` / `.claude`；前端跳过 `.git` / `node_modules` / `dist` / `unpackage` / `uni_modules` / `.claude`。
-- **不扫描范围**：后端脚本只面向 webman 样板结构（`app/<模块>/controller`、`validate`、`business`、`model/mysql`、`sql_version/*.sql`），`backend-thinkphp` 不适用。
+- **不适用于 ThinkPHP**：后端脚本只适用于 webman 样板结构（`app/<模块>/controller`、`validate`、`business`、`model/mysql`、`sql_version/*.sql`）。ThinkPHP 项目不要运行它（配置加载方式不同，硬跑会误报 B09），按 `checks/REVIEW_CHECKLIST.md` 逐项人工复核；前端脚本对 webman / ThinkPHP 项目通用。
 
 检查脚本能抓到的按规则 ID 看 `checks/REVIEW_CHECKLIST.md`；脚本抓不到的（权限写死角色 id、SKU 手拼字符串、业务层拼 JSON、限额数字写死、README 目录清单是否同步等）按该文件「人工复审项」逐条看代码。
 
@@ -163,6 +163,6 @@ ThinkPHP 项目请看 `backend-thinkphp/README.md` 的逐项对照，并确认�
   - `code-reviewer.md`：Blockers 加按规范与 `checks/REVIEW_CHECKLIST.md` 复核、对应检查脚本必须 0 FAIL。
   - `reality-checker.md`：三层验收与 READY 判决条件加编码样板复核与检查脚本 0 FAIL 取证。
 - `C:\Users\koklin\.claude\skills\standard-team\SKILL.md`：共享规范索引表新增 `共享规范/编码样板规范.md` 一行。
-- `backend-webman/docs/SKU与权限.md`：第 3 行过时括注「脚本尚未落地」改为已落地说明。
+- `backend-webman/docs/SKU与权限.md`：开头说明里的过时括注「脚本尚未落地」改为已落地说明，人工复审项指向 `checks/REVIEW_CHECKLIST.md`。
 
 各项目自己的 `CLAUDE.md` 未改动。

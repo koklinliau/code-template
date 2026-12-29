@@ -33,16 +33,24 @@ class TicketService extends BaseBusiness
      */
     public function submit(array $data): int
     {
+        $rawType = $data['type'] ?? 0;
+        $type = is_int($rawType) || (is_string($rawType) && is_numeric($rawType)) ? (int)$rawType : 0;
+
+        // 按类型校验必填字段并归一化本类型字段；状态流转仍由 TicketStateMachine 管
+        $handler = TicketFactory::create($type);
+        $handler->validate($data);
+        $normalized = $handler->normalize($data);
+
         $now = gmdate('Y-m-d H:i:s');
 
         $payload = [
             'shop_id'     => $this->shopId,
-            'type'        => $data['type'] ?? null,
+            'type'        => $type,
             'status'      => TicketStateMachine::PENDING,
             'title'       => $this->stringValue($data['title'] ?? null),
             'content'     => $this->stringValue($data['content'] ?? null),
-            'device_no'   => $this->stringValue($data['device_no'] ?? null),
-            'order_no'    => $this->stringValue($data['order_no'] ?? null),
+            'device_no'   => $this->stringValue($normalized['device_no'] ?? ''),
+            'order_no'    => $this->stringValue($normalized['order_no'] ?? ''),
             'extra'       => $data['extra'] ?? null,
             'create_time' => $now,
             'update_time' => $now,

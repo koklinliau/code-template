@@ -20,7 +20,7 @@ php tests/run.php
 | `app/common/lib/Response.php` | 统一成功/失败响应外壳 `Response::success` / `Response::error` | 业务判断、查库 |
 | `app/common/lib/Validate.php` | 调用验证器并抛错 `Validate::check` / `Validate::multiCheck` | 具体字段规则（规则写在模块 `validate` 类里） |
 | `app/common/lib/Page.php` | 分页参数归一化 `Page::pageData` | 查询语句 |
-| `app/common/validate/BaseValidate.php` | 所有模块验证器的基类，补充 `string`（只收字符串）与 `exists`（逗号分隔字段必填）两条公共规则 | 某个模块专用的规则 |
+| `app/common/validate/BaseValidate.php` | 所有模块验证器的基类，补充 `string`（只收字符串）与 `exists`（逗号分隔字段名，`isset` 判断字段都存在，不判空串）两条公共规则 | 某个模块专用的规则 |
 | `app/common/business/BaseBusiness.php` | 业务层基类，声明 `protected object $model; protected int $id;` | 具体业务方法 |
 | `app/exception/Http.php` | 业务异常渲染：把 `throwExceptionMsg` 序列化的 `{msg,status,data,other_status}` 解包成平铺 JSON | 业务错误文案、状态码定义 |
 | `app/functions.php` | 全局函数：`translate` / `multiLang` / `safeJsonEncode` / `throwExceptionMsg` | 任何与具体模块耦合的逻辑 |
@@ -35,7 +35,7 @@ php tests/run.php
 | `config/<模块>/manipulate.php` | 模块默认限额与分页大小（如 `list.page_size`、`cover.max_count`） | 写死在代码里 |
 | `config/route.php` | 关闭默认路由；`$app_list` 列出要加载路由的模块，逐个 require `app/<模块>/route/*.php` | 具体路由定义 |
 | `config/think-orm.php` | 数据库连接：默认 sqlite（测试夹具），`DB_TYPE=mysql` 切 MySQL | 业务查询 |
-| `config/notice/app.php`、`config/ticket/app.php` | webman 多应用约定保留的模块配置（`enable => true`），样板代码当前未读取 | 限额、枚举 |
+| `config/notice/app.php`、`config/ticket/app.php` | webman 加载 `config/<模块>/*.php` 的开关：同目录 `app.php` 存在且 `enable => true` 时该模块配置才会被加载，**必须保留不可删**（删掉后 `config('notice.manipulate.*')` / `config('ticket.manipulate.*')` 全变 null） | 限额、枚举 |
 | `docs/DB_SCHEMA-<模块>.md` | 表结构、索引、软删规则、状态码/类型码与 `config/system.php` 对照 | SQL 迁移语句 |
 | `sql_version/vN_xxx.sql` | 版本化 DDL（MySQL 8），`v1_init.sql` 是初始表 | 业务代码、数据修复脚本 |
 | `tests/bootstrap.php`、`tests/run.php` | 纯逻辑测试脚手架：加载配置、初始化 think-orm、按 `tests/fixtures/schema.sqlite.sql` 重建 SQLite、定义 `test` / `assert_same` / `assert_throws_http` | 业务测试用例 |
@@ -51,7 +51,7 @@ php tests/run.php
 
 1. **DDL**：新建 `sql_version/vN_xxx.sql`（下一个版本号，不改已发布的旧版本文件）。表名用单数 snake_case，主键 `id`，时间列 `create_time` / `update_time` `DATETIME(4)`（UTC），软删只用 `remove_time`，不建外键，索引 `idx_` 开头。参考 `sql_version/v1_init.sql`。
 2. **数据库说明**：新建 `docs/DB_SCHEMA-<模块>.md`，写清字段、索引、软删、状态码与 `config/system.php` 的映射。参考 `docs/DB_SCHEMA-公告与工单.md`。
-3. **枚举与配置**：在 `config/system.php` 加本模块的 int ↔ 词映射；在 `config/<模块>/manipulate.php` 加默认分页/上传限额。需要按部署覆盖默认值时，再建 `app/<模块>/config/manipulate.php`，并在 `config/<模块>/manipulate.php` 里手动合并（见第 3 节）。
+3. **枚举与配置**：在 `config/system.php` 加本模块的 int ↔ 词映射；新建 `config/<模块>/app.php`（内容 `return ['enable' => true];`，这是 webman 加载 `config/<模块>/*.php` 的开关，没有它该目录下的配置全部不会被加载，见第 3 节）；在 `config/<模块>/manipulate.php` 加默认分页/上传限额。需要按部署覆盖默认值时，再建 `app/<模块>/config/manipulate.php`，并在 `config/<模块>/manipulate.php` 里手动合并（见第 3 节）。
 4. **路由**：新建 `app/<模块>/route/<模块>.php`，用 `Route::group('/<模块>/api', ...)` 把每个接口映射到控制器方法：
    ```php
    Route::group('/notice/api', function () {
@@ -67,7 +67,7 @@ php tests/run.php
    - 构造函数从 `request()->session()` 取 `shop_id` / `operator_id`，`new <模块>Service($shopId, $operatorId)` 与 `new <模块>Validate()`；
    - 每个方法：`array_intersect_key($body, array_flip(self::FIELDS_xxx))` → `Validate::check($data, $this->validate, '场景名')` → 调 business → `Response::success(...)`。
 6. **验证器**：新建 `app/<模块>/validate/<模块>Validate.php`，`extends BaseValidate`，写 `$rule`（每个字段一次）和 `$scene`（每个接口一个场景）。场景有差异时写 `sceneXxx(): void` 方法，参考 `app/ticket/validate/TicketValidate.php` 的 `sceneSubmit()`。
-7. **业务类**：业务逻辑放 `app/<模块>/business/`。简单模块可直接用 `NoticeService extends BaseBusiness`；有状态流转/多类型时拆出工厂与状态机（照 `ticket` 抄：`TicketFactory`、`TicketTypeHandler`、`RepairTicket`、`ComplaintTicket`、`TicketStateMachine`、`TicketService`、`TicketHistory`）。写不写 business 类的判断见第 4 节。
+7. **业务类**：业务逻辑放 `app/<模块>/business/`。简单模块可直接用 `NoticeService extends BaseBusiness`；有状态流转/多类型时拆出工厂与状态机（照 `ticket` 抄：`TicketFactory`、`TicketTypeHandler`、`RepairTicket`、`ComplaintTicket`、`TicketStateMachine`、`TicketService`）。`TicketHistory` 不在 business 目录，它是模型（`app/model/mysql/Ticket/TicketHistory.php`，见步骤 8）。写不写 business 类的判断见第 4 节。
 8. **模型**：新建 `app/model/mysql/<域>/<名>.php`，`protected $table` 写表名；有 `status` / `type` / `action_type` 列就写 `getXxxAttr` / `setXxxAttr`，有 JSON 列就写 get/set 访问器并覆盖 `__set`，有软删列就写 `getRemovedAttr`。参考 `app/model/mysql/Notice/Notice.php`、`app/model/mysql/Ticket/Ticket.php`、`app/model/mysql/Ticket/TicketHistory.php`。
 9. **测试夹具与用例**：在 `tests/fixtures/schema.sqlite.sql` 加同列名的 SQLite 表；新建 `tests/<模块>_test.php`，照 `tests/notice_test.php` 写清表函数 + `test()` + `assert_same()` / `assert_throws_http()`。
 
@@ -113,6 +113,10 @@ return [
 ];
 ```
 
+### `config/<模块>/app.php` 是模块配置的加载开关（必须保留，不可删）
+
+webman 2.2.5 的 `Config::loadFromDir()` 只加载「同目录存在 `app.php` 且 `enable => true`」的子目录配置：`config/notice/manipulate.php` 能读成 `config('notice.manipulate.*')`、`config/ticket/manipulate.php` 能读成 `config('ticket.manipulate.*')`，前提正是同目录 `config/notice/app.php`、`config/ticket/app.php` 存在且 `return ['enable' => true];`。删掉 `app.php` 后 `config('notice.manipulate.*')` / `config('ticket.manipulate.*')` 全变 null（限额校验失效、分页默认值丢失），`tests/config_test.php` 会红。
+
 ### manipulate 为什么要在 `config/<模块>/manipulate.php` 里手动合并 `app/<模块>/config/manipulate.php`
 
 webman 只会加载 `config/` 下的配置，**不会自动合并 `app/<模块>/config/`**。所以想让模块自己覆盖默认限额（比如某个部署把公告封面最大张数从 1 改成 3），必须在 `config/<模块>/manipulate.php` 末尾手动读取并合并：
@@ -141,7 +145,7 @@ return ['cover' => ['max_count' => 3]];
 
 ### 读配置的规则
 
-- 业务层读限额一律 `config('<模块>.manipulate.xxx')`，并给默认值或确认键存在；**不要把数字写死在业务层**（检查规则 B09 会查 `config('<模块>.manipulate.xxx')` 引用的键是否真的在配置里存在）。
+- 业务层读限额一律 `config('<模块>.manipulate.xxx')`，并给默认值或确认键存在；**不要把数字写死在业务层**（写死属人工复审项；检查规则 B09 只查 `config('<模块>.manipulate.xxx')` 引用的键是否真的在配置里存在）。
 - 抛异常的状态码一律 `config('status.xxx')`，**不要写死数字**（规则 B04）。
 - 文案里的数字可以拼接配置值，例如 `'封面图最多 ' . $maxCount . ' 张'`，但判断用的必须是配置值。
 
@@ -219,7 +223,7 @@ public function setStatusAttr($value): int
 }
 ```
 
-`ticket` 把这段抽成了 `mapEnumValue()`（`app/model/mysql/Ticket/Ticket.php`），`type` / `status` 共用；枚举键多于一个时照它抄。
+`ticket` 的 `setStatusAttr` / `setTypeAttr` 共用一个 `private function mapEnumValue()`（`app/model/mysql/Ticket/Ticket.php`），getter 仍各自读 `config('system.ticket.status')` / `config('system.ticket.type')`；枚举键多于一个时照它抄。
 
 **JSON 字段编解码**（`cover` 数组 ↔ JSON 字符串；`extra` 同理）：
 
@@ -343,9 +347,9 @@ class TicketStateMachine
 | `Response::success(string $message = 'OK', $data = [])` | 返回 `{"msg":..,"status":config('status.success'),"data":..}` | 控制器接口正常返回 |
 | `Response::error(string $message = 'error', int $status = 0, $data = [], $otherStatus = [])` | 直接返回失败响应，可带 `data` 和附加顶层字段（如 `need_login`） | 需要不走异常、直接返回失败响应的场合（中间件/需要附加字段）；普通业务失败优先 `throwExceptionMsg` |
 | `Validate::check($validateData, $validateClass, $sceneValue = null, $dataReturn = 0)` | 走验证器指定场景校验；失败时 `throwExceptionMsg($error)`（`$dataReturn=1` 时返回错误字符串不抛） | 控制器每个接口校验白名单数据 |
-| `Validate::multiCheck($arrayOfValidation)` | 依次校验多组 `[数据, 验证器, 场景]`，第一组失败即返回错误 | 一次请求有多段表单/多组规则时 |
+| `Validate::multiCheck($arrayOfValidation)` | 依次校验多组 `[数据, 验证器, 场景]`，第一组失败即抛业务异常 | 一次请求有多段表单/多组规则时 |
 | `Page::pageData(int $page, int $pageSize): array` | 归一化分页参数：页码最小 1，每页 1~100 条，返回 `page` / `page_size` / `offset` | business 层列表查询算 `limit($offset, $page_size)` 前 |
-| `BaseValidate`（`app/common/validate/BaseValidate.php`） | 验证器基类，内置 `string`（只收字符串）与 `exists`（规则写逗号分隔字段名，要求这些字段都存在于数据里） | 所有模块验证器 `extends BaseValidate` |
+| `BaseValidate`（`app/common/validate/BaseValidate.php`） | 验证器基类，内置 `string`（只收字符串）与 `exists`（规则写逗号分隔字段名，`isset` 判断这些字段都存在，不判空串） | 所有模块验证器 `extends BaseValidate` |
 | `BaseBusiness`（`app/common/business/BaseBusiness.php`） | 业务层基类，声明 `protected object $model; protected int $id;` | 所有模块 business 类 `extends BaseBusiness` |
 | `Http::render(Request $request): ?Response`（`app/exception/Http.php`） | 把 `throwExceptionMsg` 抛出的 JSON message 解包成 `{msg,status,data}` 平铺响应 | 框架自动调用，业务代码不直接调 |
 | `translate(string $message): string` | 消息翻译入口；样板无多语言，原样返回 | 需要输出文案处（`Response` / `throwExceptionMsg` 内部已调用） |
@@ -461,7 +465,9 @@ throwExceptionMsg('当前工单状态不允许此操作', config('status.state_c
 throwExceptionMsg('没登录', config('status.not_login'));
 ```
 
-### 7.5 限额数字写死在业务层（规则 B09）
+### 7.5 限额数字写死在业务层（人工复审；B09 查不出数字写死，只查 `config('<模块>.manipulate.xxx')` 引用的键在配置里是否存在）
+
+> 这一条没有对应的自动检查规则，靠复审按这条清单人工看：业务层出现的分页/上传/业务限额必须是 `config(...)`，不能是字面量。
 
 错误——改配置不生效，换项目要改代码：
 
@@ -480,7 +486,7 @@ $allowExt = (array)config('notice.manipulate.cover.allow_ext', []);
 $defaultPageSize = (int)config('notice.manipulate.list.page_size', 20);
 ```
 
-### 7.6 业务层 `echo` / `return json_encode`（规则 B03）
+### 7.6 业务层 `echo` / `return json_encode`（检查规则 B03 只覆盖控制器；业务层不拼响应 JSON 属人工复审）
 
 错误——webman 是常驻内存多进程，控制器返回 `Response`；业务层 `echo` 绕过了响应外壳，`json_encode` 字符串前端收到的是转义后的字符串：
 

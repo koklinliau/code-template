@@ -153,4 +153,16 @@ ThinkPHP 项目请看 `backend-thinkphp/README.md` 的逐项对照，并确认�
 
 ## 规则接入
 
-本仓库的规范计划通过全局 `~/.claude/CLAUDE.md` 新增的「编码样板」一节和 `~/.claude/agents/标准团队/共享规范/编码样板规范.md` 接入标准团队相关 agent；接入任务完成后在此登记改动过的文件。
+本仓库的规范已接入全局规则与标准团队，接入文件清单：
+
+- `C:\Users\koklin\.claude\CLAUDE.md`：新增「编码样板（新项目 / 新模块 / 修 AI 代码必读）」一节（触发条件、先读样板文件、照结构写、完成前跑检查脚本 0 FAIL、规范正文位置）；并修正共享规范索引里的份数与名称。
+- `C:\Users\koklin\.claude\agents\标准团队\共享规范\编码样板规范.md`：规范正文（三个使用场合、各端必读文件清单、加一个模块的固定清单、检查命令与 `--changed`、复审清单入口）。
+- 标准团队五个 agent 定义各加了编码样板条款：
+  - `backend-architect_webman.md`、`backend-architect_thinkphp.md`：开工必读编码样板规范，完成前跑后端检查脚本并贴输出。
+  - `frontend-developer.md`：必读清单加编码样板规范，自查清单加前端检查脚本 0 FAIL。
+  - `code-reviewer.md`：Blockers 加按规范与 `checks/REVIEW_CHECKLIST.md` 复核、对应检查脚本必须 0 FAIL。
+  - `reality-checker.md`：三层验收与 READY 判决条件加编码样板复核与检查脚本 0 FAIL 取证。
+- `C:\Users\koklin\.claude\skills\standard-team\SKILL.md`：共享规范索引表新增 `共享规范/编码样板规范.md` 一行。
+- `backend-webman/docs/SKU与权限.md`：第 3 行过时括注「脚本尚未落地」改为已落地说明。
+
+各项目自己的 `CLAUDE.md` 未改动。

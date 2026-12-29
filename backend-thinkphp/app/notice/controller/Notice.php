@@ -7,6 +7,7 @@ use app\common\lib\Validate;
 use app\notice\business\NoticeService;
 use app\notice\validate\NoticeValidate;
 use think\Exception;
+use think\exception\FileException;
 use think\facade\Session;
 use think\file\UploadedFile;
 use think\Request;
@@ -98,10 +99,11 @@ class Notice
         Validate::check($data, $this->validate, 'detail');
 
         // ThinkPHP 的 Request::file() 在上传出错（如超过 upload_max_filesize）时会抛 think\Exception，
-        // 这里统一转成业务错误；webman 版是取到 UploadFile 后检查 getUploadErrorCode()。
+        // 上传成功但临时文件不存在时 UploadedFile 构造会抛 think\exception\FileException（继承 RuntimeException），
+        // 这里一并捕获转成业务错误；webman 版是取到 UploadFile 后检查 getUploadErrorCode()。
         try {
             $uploaded = $request->file('cover');
-        } catch (Exception $e) {
+        } catch (Exception | FileException $e) {
             $uploaded = null;
         }
 

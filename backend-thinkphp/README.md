@@ -63,7 +63,7 @@
 | 校验入口 | `check(array $data, array $rules = []): bool` | `check(array $data, array\|string $rules = []): bool` | **一样**（TP 第二参数还支持字符串分组） |
 | 失败取错误 | `getError()` 返回首个错误字符串（批量时返回数组） | `getError(bool $withKey = false)` 返回首个错误字符串（批量时返回数组） | **一样**，注意 TP 的 `getError()` 多一个可选参数 |
 | 自定义规则方法 | 类内同名方法，回调收到 `[$value, $rule, $data, $field, $title]` | 通过 `method_exists($this, Str::camel($type))` 找到类内方法，回调同样收到 5 个参数 | **一样**；`BaseValidate` 的 `string` / `exists`、`NoticeValidate` 的 `requireTitle` 直接沿用 |
-| 内置规则默认文案 | `$typeMsg` 英文 / `resource/translations` 翻译 | 内置中英文两套文案（`$typeMsg` / `$typeMsgZh`），随语言包切换 | **不一样（仅默认提示文案）**；业务自定义文案（如 `requireTitle` 的 `:attribute 不能为空`）不受影响 |
+| 内置规则默认文案 | `$typeMsg` 英文 / `resource/translations` 翻译 | 内置 `$typeMsg`（英文）与 `$typeMsgZh`（中文）；需要中文校验默认文案时在验证器里调用 `useZh()`，不会随应用 locale 自动切换；`{%key}` 走语言包 | **不一样（仅默认提示文案）**；业务自定义文案（如 `requireTitle` 的 `:attribute 不能为空`）不受影响 |
 | 校验失败是否抛异常 | 默认 `check()` 返回 `false`，不抛 | `failException(true)` 时才抛 `think\exception\ValidateException`，默认 `false` 不抛 | **一样**（都不想依赖框架异常，统一由 `app\common\lib\Validate::check()` 调 `throwExceptionMsg()` 抛业务异常，保住 `{msg,status,data}`） |
 | 字段缺失（非 require） | 跳过该字段 | 同样跳过（仅 `require*` / 已设值才校验） | **一样** |
 
@@ -75,6 +75,8 @@
 |---|---|---|
 | 成功返回 | `Response::success()` 返回 `\support\Response`（内部 `json()`） | `Response::success()` 返回 `\think\response\Json`（`json($data, 200, [], ['json_encode_param' => ...])`） |
 | 失败返回（直接返回） | `Response::error()` 返回 `\support\Response` | `Response::error()` 返回 `\think\response\Json` |
+
+> 失败响应 `data` 键：webman 版 `Response::error()` 本身空 `data` 时会省略 `data` 键，但业务失败走 `throwExceptionMsg()` → `Http::render()` 恒带 `data` 键（空数组时 `data: []`）；ThinkPHP 版 `Response::error()` 改为恒带 `data` 键，保证 `throwExceptionMsg()` 的失败响应与 webman 逐字段同构，直接调用 `Response::error()` 时比 webman 多一个 `data: []`。
 | 业务失败抛错 | `throwExceptionMsg()` → `throw new app\exception\Http(json_encode([...]))`（异常 message 是 JSON 字符串） | `throwExceptionMsg()` → `throw new think\exception\HttpResponseException(Response::error(...))`（直接携带已构造的 Response 对象，不再序列化/解包 JSON 字符串） |
 | 谁负责渲染 | `app\exception\Http::render()` 解包 message 并 `json()` 输出 | 框架内置 `think\exception\Handle::render()` 遇到 `HttpResponseException` 直接返回它带的 Response，且在 `$ignoreReport` 里，不会写错误日志 |
 | 控制器返回方式 | `return Response::success(...)`（Workerman 响应对象） | `return Response::success(...)`（ThinkPHP Response 对象，框架自动输出） |
@@ -100,11 +102,11 @@
 |---|---|---|
 | 定义文件 | `app/notice/route/notice.php`，并在 `config/route.php` 的 `$app_list` 中列出 `notice` 才会被加载 | `route/app.php`，框架启动自动加载 `route/*.php`（默认路由已开 `with_route`） |
 | 分组 | `Route::group('/notice/api', function () { ... })->middleware([])` | `Route::group('notice/api', function () { ... })->middleware(\think\middleware\SessionInit::class)`（分组前缀**不带前导斜杠**；中间件选项按需挂） |
-| 处理器写法 | `$path = '\app\notice\controller\Notice@'; Route::post('/notice/list', $path . 'list');` | `Route::post('notice/list', 'notice.Notice/list');`（`子目录.类名/方法名` → `app\notice\controller\Notice::list`） |
+| 处理器写法 | `$path = '\app\notice\controller\Notice@'; Route::post('/notice/list', $path . 'list');` | `Route::post('notice/list', '\app\notice\controller\Notice@list');`（完整类名 `@` 写法，走 `CallbackDispatch` 按类名定位） |
 | 路由参数 | `{id:\d+}` | `:id`（本模块 6 个接口都是 POST + body 传参，没有路由参数） |
 | 实际访问路径 | `POST /notice/api/notice/list` | `POST /notice/api/notice/list`（**一样**） |
 
-> 补充：ThinkPHP 的 `Route::dispatch()` 也认 `'app\notice\controller\Notice@list'` 这种带 `@` 或 `\` 的写法（走 CallbackDispatch），但官方习惯是 `'notice.Notice/list'`；两种都能定位到同一个控制器方法。
+> 补充：ThinkPHP 的 `Rule::dispatch()` 只在处理器字符串含 `@`、`::` 或 `\` 时走 `CallbackDispatch`（`dispatchMethod`，按 `类名@方法` 拆开后 `class_exists` + `invokeClass`）；不含这些符号时走 `ControllerDispatch`，把 `子目录.类名/方法名` 交给 `App::parseClass('controller', ...)` 解析，默认单应用下只到 `app\controller\子目录\类名`（装了 think-multi-app 则是 `app\子目录\controller\类名`），都定位不到本样板的 `app\notice\controller\Notice`，会 404。所以本样板统一用完整类名 `@` 写法，与 webman 版 `$path . 'list'` 思路一致。
 
 ### 2.6 全局函数
 
@@ -135,9 +137,9 @@
 |---|---|---|
 | 请求对象 | `support\Request`（方法注入） | `think\Request`（方法注入，容器按类型解析） |
 | 取 POST | `$request->post()` | 一样 `$request->post()` |
-| Session | `request()->session()->get('shop_id', 0)` | `think\facade\Session::get('shop_id', 0)`；**必须先启用 `\think\middleware\SessionInit`**（本样板挂在 `notice` 路由组上；真实项目一般放 `app/middleware.php` 全局）。注意 TP 的 `session('shop_id', 0)` 助手第二个参数传非空值会被当成「设置」，取默认值要用 `Session::get('shop_id', 0)` |
+| Session | `request()->session()->get('shop_id', 0)` | `think\facade\Session::get('shop_id', 0)`；**必须先启用 `\think\middleware\SessionInit`**（本样板挂在 `notice` 路由组上；真实项目一般放 `app/middleware.php` 全局）。注意 TP 的 `session($name, $value)` 助手第二参除空字符串 `''` 外（包括 `0`）都会被当成「设置值为该值」，不能拿来传默认值；要取带默认值请用 `Session::get('shop_id', 0)` |
 | 上传对象 | `Webman\Http\UploadFile`；`getUploadErrorCode() !== UPLOAD_ERR_OK` 判断失败；`getUploadName()` 取原文件名 | `think\file\UploadedFile`；`isValid()` 判断；`getOriginalName()` 取原文件名；`getPathname()` / `getSize()` 相同 |
-| 上传出错 | 拿到对象后查错误码 | `Request::file()` 在上传错误码 > 0 时会先抛 `think\Exception`（`Request::throwUploadFileError`），所以控制器用 `try/catch (think\Exception)` 转成业务错误「请上传封面图」 |
+| 上传出错 | 拿到对象后查错误码 | `Request::file()` 在上传错误码 > 0 时抛 `think\Exception`（`Request::throwUploadFileError`）；上传成功但临时文件不存在时 `UploadedFile` 构造抛 `think\exception\FileException`（继承 `RuntimeException`）。控制器用 `try/catch (think\Exception \| think\exception\FileException)` 一并转成业务错误「请上传封面图」 |
 | 落盘 | 业务层 `public_path('uploads/notice')` + `move_uploaded_file` / `rename` / `copy` | 一样（`public_path()` 两边都有，返回值末尾带分隔符） |
 
 ---
@@ -167,7 +169,7 @@
 
 1. **异常方案取舍**：用 `HttpResponseException` 直接带 Response（本样板做法，不需要 `app/ExceptionHandle.php`），还是额外建 `app/ExceptionHandle.php` 统一兜底 404/500 成 `{msg,status,data}`？
 2. **Session 中间件位置**：本样板挂在 `notice` 路由组上；真实项目是全局挂 `app/middleware.php` 还是路由组挂？
-3. **上传错误处理**：ThinkPHP 的 `Request::file()` 在上传出错时会先抛 `think\Exception`，控制器 `try/catch` 转业务错误的写法是否接受？
+3. **上传错误处理**：ThinkPHP 的 `Request::file()` 在上传出错时抛 `think\Exception`，临时文件不存在时抛 `think\exception\FileException`，控制器 `try/catch` 两种都捕获后转业务错误的写法是否接受？
 4. **配置覆盖**：ThinkPHP 没有 webman 的 `app/<模块>/config/manipulate.php` 自动合并机制；限额覆盖直接改 `config/notice.php`，还是用 `.env` + `env()`？本样板 `max_count` 写了默认值 1（未模拟 webman 样板合并后的 3）。
 5. **PHP 版本**：`throwExceptionMsg(): never` 需 PHP 8.1+；若线上 ThinkPHP 项目跑 PHP 8.0，要改成 `void`。
 6. **是否补 ThinkPHP 版测试**：本次只做了 `php -l`，没有像 `backend-webman/tests/` 那样建可运行测试。

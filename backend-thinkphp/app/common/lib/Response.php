@@ -25,11 +25,9 @@ class Response
         $result = [
             'msg' => translate($message),
             'status' => $status,
+            // 恒带 data 键（与 webman 版 throwExceptionMsg → Http::render() 的失败响应同构）
+            'data' => $data,
         ];
-
-        if (!empty($data)) {
-            $result['data'] = $data;
-        }
 
         // 用于 needLogin = 1 或权限类附加字段
         if (!empty($otherStatus)) {

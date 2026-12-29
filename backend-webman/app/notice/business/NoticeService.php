@@ -9,13 +9,16 @@ use app\model\mysql\Notice\Notice;
 class NoticeService extends BaseBusiness
 {
     private int $shopId;
+
+    /**
+     * 操作人 id：公告模块暂无落库字段，保留构造参数与属性以对齐模块统一签名。
+     */
     private int $operatorId;
 
     public function __construct(int $shopId, int $operatorId = 0)
     {
         $this->shopId = $shopId;
         $this->operatorId = $operatorId;
-        $this->model = new Notice();
     }
 
     /**
@@ -36,7 +39,7 @@ class NoticeService extends BaseBusiness
             $query->where('status', (int)$data['status']);
         }
 
-        $keyword = isset($data['keyword']) ? trim((string)$data['keyword']) : '';
+        $keyword = is_string($data['keyword'] ?? null) ? trim($data['keyword']) : '';
         if ($keyword !== '') {
             $query->whereLike('title', '%' . $keyword . '%');
         }

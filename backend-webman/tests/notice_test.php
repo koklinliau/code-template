@@ -71,13 +71,16 @@ test('列表按 shop_id 隔离', function () {
 test('上传封面：超过 manipulate max_count 被拒', function () {
     clearNoticeTable();
     $svc = new \app\notice\business\NoticeService(1, 7);
-    $tmp = tempnam(sys_get_temp_dir(), 'cover') . '.jpg';
+    $base = tempnam(sys_get_temp_dir(), 'cover');
+    $tmp = $base . '.jpg';
+    @unlink($base);
     file_put_contents($tmp, str_repeat('a', 10));
     $id = $svc->create(['title' => 't', 'content' => 'c']);
     for ($i = 0; $i < 3; $i++) { $svc->uploadCover(['id' => $id, 'tmp_name' => $tmp, 'name' => "c$i.jpg", 'size' => 10]); }
     assert_throws_http(function () use ($svc, $id, $tmp) {
         $svc->uploadCover(['id' => $id, 'tmp_name' => $tmp, 'name' => 'c4.jpg', 'size' => 10]);
     }, 0, '最多');
+    @unlink($tmp);
 });
 test('上传封面：超过 manipulate max_size 被拒', function () {
     clearNoticeTable();

@@ -14,10 +14,11 @@ class NoticeValidate extends BaseValidate
         'id'           => 'require|integer|gt:0',
         'page'         => 'integer|egt:1',
         'page_size'    => 'integer|between:1,100',
+        'keyword'      => 'string',
     ];
 
     protected $scene = [
-        'list'   => ['page', 'page_size', 'status'],
+        'list'   => ['page', 'page_size', 'status', 'keyword'],
         'detail' => ['id'],
         'create' => ['title', 'content', 'status', 'sort'],
         'update' => ['id', 'title', 'content', 'status', 'sort'],

@@ -34,6 +34,9 @@ if (!defined('TEST_BOOTSTRAP_LOADED')) {
     // 加载 config/*.php，使 config('status.xxx') 等可用
     Config::load(BASE_PATH . '/config');
 
+    // 与运行时 support/bootstrap.php 保持一致：应用 default_timezone
+    date_default_timezone_set(config('app.default_timezone') ?: 'UTC');
+
     // 初始化 think-orm 的 Db 管理器（绑定容器 + Db::setConfig(config('think-orm'))），
     // 测试里可直接用 \think\facade\Db::table(...)
     \Webman\ThinkOrm\ThinkOrm::start(null);

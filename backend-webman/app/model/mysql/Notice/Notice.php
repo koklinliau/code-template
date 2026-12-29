@@ -15,14 +15,14 @@ class Notice extends Model
     protected $append = ['removed'];
 
     /**
-     * think-orm v4 魔术赋值默认不立即调用修改器；
-     * 这里立即执行 setXxxAttr，保证写入内存的值与入库值一致，并保持 save() 二次调用幂等。
+     * 覆盖父类魔术赋值，仅接管 status/cover 两个修改器，让赋值立即走 setXxxAttr：
+     * think-orm v4 默认到 save() 才调用修改器，赋值后立即读取会拿到未转换的原值。
      */
     public function __set(string $name, $value): void
     {
         $method = 'set' . Str::studly($name) . 'Attr';
         if (method_exists($this, $method)) {
-            $value = $this->$method($value, $this->getData());
+            $value = $this->$method($value);
             $this->setData($name, $value);
             return;
         }

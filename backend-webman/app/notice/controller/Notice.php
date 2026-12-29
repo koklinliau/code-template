@@ -28,6 +28,7 @@ class Notice
 
     public function __construct()
     {
+        // 模板暂未提供 Auth 中间件/IdResolver；真实项目由登录态把 shop_id、operator_id 写入 session
         $session = request()->session();
         $shopId = (int)$session->get('shop_id', 0);
         $operatorId = (int)$session->get('operator_id', 0);
@@ -94,7 +95,10 @@ class Notice
         Validate::check($data, $this->validate, 'detail');
 
         $uploaded = $request->file('cover');
-        if (!$uploaded) {
+        if (!$uploaded instanceof \Webman\Http\UploadFile) {
+            throwExceptionMsg('请上传封面图', config('status.error'));
+        }
+        if ($uploaded->getUploadErrorCode() !== UPLOAD_ERR_OK) {
             throwExceptionMsg('请上传封面图', config('status.error'));
         }
 

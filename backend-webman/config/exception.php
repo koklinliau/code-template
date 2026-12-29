@@ -13,5 +13,5 @@
  */
 
 return [
-    '' => app\exception\Http::class,
+    '' => support\exception\Handler::class,
 ];

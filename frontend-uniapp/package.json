@@ -1,0 +1,7 @@
+{
+	"name": "code-template-uniapp",
+	"version": "1.0.0",
+	"private": true,
+	"description": "uni-app 前端样板（Vue 3，HBuilderX 直接打开 frontend-uniapp 运行）",
+	"main": "main.js"
+}

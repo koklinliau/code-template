@@ -158,7 +158,8 @@ ThinkPHP 项目请看 `backend-thinkphp/README.md` 的逐项对照，并确认�
 - `C:\Users\koklin\.claude\CLAUDE.md`：新增「编码样板（新项目 / 新模块 / 修 AI 代码必读）」一节（触发条件、先读样板文件、照结构写、完成前跑检查脚本 0 FAIL、规范正文位置）；并修正共享规范索引里的份数与名称。
 - `C:\Users\koklin\.claude\agents\标准团队\共享规范\编码样板规范.md`：规范正文（三个使用场合、各端必读文件清单、加一个模块的固定清单、检查命令与 `--changed`、复审清单入口）。
 - 标准团队五个 agent 定义各加了编码样板条款：
-  - `backend-architect_webman.md`、`backend-architect_thinkphp.md`：开工必读编码样板规范，完成前跑后端检查脚本并贴输出。
+  - `backend-architect_webman.md`：开工必读编码样板规范，完成前跑后端检查脚本 `php checks/check-backend.php` 并贴输出；前端检查脚本照常跑。
+  - `backend-architect_thinkphp.md`：开工必读编码样板规范，完成前按 `checks/REVIEW_CHECKLIST.md` 人工复核（后端检查脚本只适配 webman，不要对 ThinkPHP 运行）；前端检查脚本照常跑。
   - `frontend-developer.md`：必读清单加编码样板规范，自查清单加前端检查脚本 0 FAIL。
   - `code-reviewer.md`：Blockers 加按规范与 `checks/REVIEW_CHECKLIST.md` 复核、对应检查脚本必须 0 FAIL。
   - `reality-checker.md`：三层验收与 READY 判决条件加编码样板复核与检查脚本 0 FAIL 取证。
